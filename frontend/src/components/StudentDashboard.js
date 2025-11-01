@@ -1,15 +1,60 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Brain, Send, BookOpen, LogOut, Sparkles } from 'lucide-react';
-import { mockCourses, mockChatHistory, simulateAIResponse } from '../mockData';
+import { coursesAPI, chatAPI } from '../api';
+import { useAuth } from '../AuthContext';
 
 const StudentDashboard = () => {
   const navigate = useNavigate();
-  const [selectedCourse, setSelectedCourse] = useState(mockCourses[0]);
-  const [messages, setMessages] = useState(mockChatHistory[0].messages);
+  const { user, logout } = useAuth();
+  const [courses, setCourses] = useState([]);
+  const [selectedCourse, setSelectedCourse] = useState(null);
+  const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [loading, setLoading] = useState(true);
   const messagesEndRef = useRef(null);
+
+  // Load courses on mount
+  useEffect(() => {
+    loadCourses();
+  }, []);
+
+  // Load chat history when course changes
+  useEffect(() => {
+    if (selectedCourse) {
+      loadChatHistory();
+    }
+  }, [selectedCourse]);
+
+  const loadCourses = async () => {
+    try {
+      const response = await coursesAPI.getAll();
+      setCourses(response.data);
+      if (response.data.length > 0) {
+        setSelectedCourse(response.data[0]);
+      }
+    } catch (error) {
+      console.error('Failed to load courses:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadChatHistory = async () => {
+    try {
+      const response = await chatAPI.getHistory(selectedCourse.id);
+      setMessages(response.data.messages || []);
+    } catch (error) {
+      console.error('Failed to load chat history:', error);
+      setMessages([]);
+    }
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/');
+  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
